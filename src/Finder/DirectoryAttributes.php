@@ -12,7 +12,7 @@ use Cleup\Filesystem\Interfaces\FinderAttributesInterface;
  */
 class DirectoryAttributes extends FinderAttributes implements FinderAttributesInterface
 {
-    private string $type = FinderAttributesInterface::TYPE_DIRECTORY;
+    protected string $type = FinderAttributesInterface::TYPE_DIRECTORY;
 
     /**
      * @param string $path Directory path.
@@ -21,10 +21,10 @@ class DirectoryAttributes extends FinderAttributes implements FinderAttributesIn
      * @param array<string, mixed> $extraMetadata Additional metadata.
      */
     public function __construct(
-        private string $path,
-        private ?string $visibility = null,
-        private ?int $lastModified = null,
-        private array $extraMetadata = [],
+        protected string $path,
+        protected ?string $visibility = null,
+        protected ?int $lastModified = null,
+        protected array $extraMetadata = [],
     ) {
         $this->path = trim($this->path, '/');
     }
@@ -114,7 +114,7 @@ class DirectoryAttributes extends FinderAttributes implements FinderAttributesIn
     public function withPath(string $path): static
     {
         $clone = clone $this;
-        $clone->path = $path;
+        $clone->path = trim($path, '/');
 
         return $clone;
     }

@@ -36,6 +36,11 @@ use function rtrim;
  */
 class SftpAdapter implements AdapterInterface
 {
+    /**
+     * SFTP file type code for directories.
+     */
+    private const SFTP_TYPE_DIRECTORY = 2;
+
     private VisibilityConverterInterface $visibilityConverter;
     private PathPrefixer $prefixer;
     private MimeTypeDetectorInterface $mimeTypeDetector;
@@ -70,7 +75,9 @@ class SftpAdapter implements AdapterInterface
     {
         $location = $this->prefixer->prefixPath($path);
 
-        return $this->connectionProvider->provideConnection()->is_file($location);
+        return $this->connectionProvider
+            ->provideConnection()
+            ->is_file($location);
     }
 
     /**
@@ -88,7 +95,9 @@ class SftpAdapter implements AdapterInterface
     {
         $location = $this->prefixer->prefixDirectoryPath($path);
 
-        return $this->connectionProvider->provideConnection()->is_dir($location);
+        return $this->connectionProvider
+            ->provideConnection()
+            ->is_dir($location);
     }
 
     /**
@@ -99,14 +108,26 @@ class SftpAdapter implements AdapterInterface
      * @param array<string, mixed> $config
      * @throws WriteFileException
      */
-    private function upload(string $path, mixed $contents, array $config = []): void
-    {
+    private function upload(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         $this->ensureParentDirectoryExists($path, $config);
         $connection = $this->connectionProvider->provideConnection();
         $location = $this->prefixer->prefixPath($path);
 
-        if (! $connection->put($location, $contents, SFTP::SOURCE_STRING)) {
-            throw WriteFileException::atLocation($path, 'not able to write the file');
+        if (
+            ! $connection->put(
+                $location,
+                $contents,
+                SFTP::SOURCE_STRING
+            )
+        ) {
+            throw WriteFileException::atLocation(
+                $path,
+                'not able to write the file'
+            );
         }
 
         $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -123,8 +144,10 @@ class SftpAdapter implements AdapterInterface
      * @param array<string, mixed> $config
      * @throws CreateDirectoryException
      */
-    private function ensureParentDirectoryExists(string $path, array $config = []): void
-    {
+    private function ensureParentDirectoryExists(
+        string $path,
+        array $config = []
+    ): void {
         $parentDirectory = dirname($path);
 
         if ($parentDirectory === '' || $parentDirectory === '.') {
@@ -144,8 +167,10 @@ class SftpAdapter implements AdapterInterface
      * @param string|null $visibility
      * @throws CreateDirectoryException
      */
-    private function makeDirectory(string $directory, ?string $visibility): void
-    {
+    private function makeDirectory(
+        string $directory,
+        ?string $visibility
+    ): void {
         $location = $this->prefixer->prefixPath($directory);
         $connection = $this->connectionProvider->provideConnection();
 
@@ -157,7 +182,13 @@ class SftpAdapter implements AdapterInterface
             ? $this->visibilityConverter->forDirectory($visibility)
             : $this->visibilityConverter->defaultForDirectories();
 
-        if (! $connection->mkdir($location, $mode, true) && ! $connection->is_dir($location)) {
+        if (
+            ! $connection->mkdir(
+                $location,
+                $mode,
+                true
+            ) && ! $connection->is_dir($location)
+        ) {
             throw CreateDirectoryException::atLocation($directory);
         }
     }
@@ -165,28 +196,42 @@ class SftpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function put(string $path, mixed $contents, array $config = []): void
-    {
+    public function put(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         try {
             $this->upload($path, $contents, $config);
         } catch (WriteFileException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
-            throw WriteFileException::atLocation($path, $exception->getMessage(), $exception);
+            throw WriteFileException::atLocation(
+                $path,
+                $exception->getMessage(),
+                $exception
+            );
         }
     }
 
     /**
      * @inheritDoc
      */
-    public function writeStream(string $path, mixed $contents, array $config = []): void
-    {
+    public function writeStream(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         try {
             $this->upload($path, $contents, $config);
         } catch (WriteFileException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
-            throw WriteFileException::atLocation($path, $exception->getMessage(), $exception);
+            throw WriteFileException::atLocation(
+                $path,
+                $exception->getMessage(),
+                $exception
+            );
         }
     }
 
@@ -250,8 +295,10 @@ class SftpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function createDirectory(string $path, array $config = []): void
-    {
+    public function createDirectory(
+        string $path,
+        array $config = []
+    ): void {
         $this->makeDirectory(
             $path,
             $config[Filesystem::OPTION_DIRECTORY_VISIBILITY]
@@ -263,11 +310,15 @@ class SftpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function setVisibility(string $path, string $visibility): void
-    {
+    public function setVisibility(
+        string $path,
+        string $visibility
+    ): void {
         $location = $this->prefixer->prefixPath($path);
         $connection = $this->connectionProvider->provideConnection();
-        $mode = $this->visibilityConverter->forFile($visibility);
+        $mode = $connection->is_dir($location)
+            ? $this->visibilityConverter->forDirectory($visibility)
+            : $this->visibilityConverter->forFile($visibility);
 
         if (! $connection->chmod($mode, $location, false)) {
             throw SetVisibilityException::atLocation($path);
@@ -282,8 +333,10 @@ class SftpAdapter implements AdapterInterface
      * @return FileAttributes
      * @throws RetrieveMetadataException
      */
-    private function fetchFileMetadata(string $path, string $type): FileAttributes
-    {
+    private function fetchFileMetadata(
+        string $path,
+        string $type
+    ): FileAttributes {
         $location = $this->prefixer->prefixPath($path);
         $connection = $this->connectionProvider->provideConnection();
         $stat = $connection->stat($location);
@@ -295,7 +348,11 @@ class SftpAdapter implements AdapterInterface
         $attributes = $this->convertListingToAttributes($path, $stat);
 
         if (! $attributes instanceof FileAttributes) {
-            throw RetrieveMetadataException::create($path, $type, 'path is not a file');
+            throw RetrieveMetadataException::create(
+                $path,
+                $type,
+                'path is not a file'
+            );
         }
 
         return $attributes;
@@ -309,16 +366,32 @@ class SftpAdapter implements AdapterInterface
         try {
             $mimetype = $this->detectMimeTypeUsingPath
                 ? $this->mimeTypeDetector->detectMimeTypeFromPath($path)
-                : $this->mimeTypeDetector->detectMimeType($path, $this->get($path));
+                : $this->mimeTypeDetector->detectMimeType(
+                    $path,
+                    $this->get($path)
+                );
         } catch (Throwable $exception) {
-            throw RetrieveMetadataException::mimeType($path, $exception->getMessage(), $exception);
+            throw RetrieveMetadataException::mimeType(
+                $path,
+                $exception->getMessage(),
+                $exception
+            );
         }
 
         if ($mimetype === null) {
-            throw RetrieveMetadataException::mimeType($path, 'Unknown.');
+            throw RetrieveMetadataException::mimeType(
+                $path,
+                'Unknown.'
+            );
         }
 
-        return new FileAttributes($path, null, null, null, $mimetype);
+        return new FileAttributes(
+            $path,
+            null,
+            null,
+            null,
+            $mimetype
+        );
     }
 
     /**
@@ -326,7 +399,10 @@ class SftpAdapter implements AdapterInterface
      */
     public function lastModified(string $path): FileAttributes
     {
-        return $this->fetchFileMetadata($path, FileAttributes::ATTRIBUTE_LAST_MODIFIED);
+        return $this->fetchFileMetadata(
+            $path,
+            FileAttributes::ATTRIBUTE_LAST_MODIFIED
+        );
     }
 
     /**
@@ -334,7 +410,10 @@ class SftpAdapter implements AdapterInterface
      */
     public function size(string $path): FileAttributes
     {
-        return $this->fetchFileMetadata($path, FileAttributes::ATTRIBUTE_FILE_SIZE);
+        return $this->fetchFileMetadata(
+            $path,
+            FileAttributes::ATTRIBUTE_FILE_SIZE
+        );
     }
 
     /**
@@ -342,14 +421,33 @@ class SftpAdapter implements AdapterInterface
      */
     public function getVisibility(string $path): FileAttributes
     {
-        return $this->fetchFileMetadata($path, FileAttributes::ATTRIBUTE_VISIBILITY);
+        $location = $this->prefixer->prefixPath($path);
+        $connection = $this->connectionProvider->provideConnection();
+        $stat = $connection->stat($location);
+
+        if (! is_array($stat)) {
+            throw RetrieveMetadataException::getVisibility($path);
+        }
+
+        $permissions = $stat['mode'] & 0777;
+        $visibility = $connection->is_dir($location)
+            ? $this->visibilityConverter->inverseForDirectory($permissions)
+            : $this->visibilityConverter->inverseForFile($permissions);
+
+        return new FileAttributes(
+            $path,
+            null,
+            $visibility
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function finder(string $path, bool $deep): Generator
-    {
+    public function finder(
+        string $path,
+        bool $deep
+    ): Generator {
         $connection = $this->connectionProvider->provideConnection();
         $location = $this->prefixer->prefixPath(rtrim($path, '/')) . '/';
         $listing = $connection->rawlist($location, false);
@@ -381,16 +479,14 @@ class SftpAdapter implements AdapterInterface
      * @param array<string, mixed> $attributes
      * @return FinderAttributesInterface
      */
-    private function convertListingToAttributes(string $path, array $attributes): FinderAttributesInterface
-    {
+    private function convertListingToAttributes(
+        string $path,
+        array $attributes
+    ): FinderAttributesInterface {
         $permissions = $attributes['mode'] & 0777;
         $lastModified = $attributes['mtime'] ?? null;
 
-        if (! defined('NET_SFTP_TYPE_DIRECTORY')) {
-            define('NET_SFTP_TYPE_DIRECTORY', 2);
-        }
-
-        if (($attributes['type'] ?? null) === NET_SFTP_TYPE_DIRECTORY) {
+        if (($attributes['type'] ?? null) === self::SFTP_TYPE_DIRECTORY) {
             return new DirectoryAttributes(
                 ltrim($path, '/'),
                 $this->visibilityConverter->inverseForDirectory($permissions),
@@ -412,8 +508,11 @@ class SftpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function move(string $from, string $to, array $config = []): void
-    {
+    public function move(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         $sourceLocation = $this->prefixer->prefixPath($from);
         $destinationLocation = $this->prefixer->prefixPath($to);
         $connection = $this->connectionProvider->provideConnection();
@@ -421,32 +520,52 @@ class SftpAdapter implements AdapterInterface
         try {
             $this->ensureParentDirectoryExists($to, $config);
         } catch (Throwable $exception) {
-            throw MoveFileException::fromLocationTo($from, $to, $exception);
+            throw MoveFileException::fromLocationTo(
+                $from,
+                $to,
+                $exception
+            );
         }
 
         if ($sourceLocation === $destinationLocation) {
             return;
         }
 
-        if ($connection->rename($sourceLocation, $destinationLocation)) {
+        if (
+            $connection->rename(
+                $sourceLocation,
+                $destinationLocation
+            )
+        ) {
             return;
         }
 
         if ($connection->is_file($destinationLocation)) {
             $this->delete($to);
-            if ($connection->rename($sourceLocation, $destinationLocation)) {
+            if (
+                $connection->rename(
+                    $sourceLocation,
+                    $destinationLocation
+                )
+            ) {
                 return;
             }
         }
 
-        throw MoveFileException::fromLocationTo($from, $to);
+        throw MoveFileException::fromLocationTo(
+            $from,
+            $to
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function copy(string $from, string $to, array $config = []): void
-    {
+    public function copy(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         try {
             $readStream = $this->readStream($from);
             $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -456,16 +575,21 @@ class SftpAdapter implements AdapterInterface
                 ($config[Filesystem::OPTION_RETAIN_VISIBILITY] ?? true) &&
                 ($config['systemType'] ?? null) !== 'windows'
             ) {
-                $config[Filesystem::OPTION_VISIBILITY] = $this->getVisibility($from)->getVisibility();
+                $config[Filesystem::OPTION_VISIBILITY] = $this->getVisibility($from)
+                    ->getVisibility();
             }
 
             $this->writeStream($to, $readStream, $config);
         } catch (Throwable $exception) {
+            throw CopyFileException::fromLocationTo(
+                $from,
+                $to,
+                $exception
+            );
+        } finally {
             if (isset($readStream) && is_resource($readStream)) {
                 @fclose($readStream);
             }
-
-            throw CopyFileException::fromLocationTo($from, $to, $exception);
         }
     }
 }

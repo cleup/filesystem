@@ -26,7 +26,11 @@ final class MoveFileException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -36,9 +40,15 @@ final class MoveFileException extends RuntimeException
      * @param string $to Destination path.
      * @return static
      */
-    public static function fromAndToAreTheSame(string $from, string $to): static
-    {
-        return static::because('Source and destination are the same', $from, $to);
+    public static function fromAndToAreTheSame(
+        string $from,
+        string $to
+    ): static {
+        return static::because(
+            'Source and destination are the same',
+            $from,
+            $to
+        );
     }
 
     /**
@@ -69,9 +79,14 @@ final class MoveFileException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function fromLocationTo(string $fromPath, string $toPath, ?Throwable $previous = null): static
-    {
-        $message = $previous?->getMessage() ?? "Unable to move file from $fromPath to $toPath";
+    public static function fromLocationTo(
+        string $fromPath,
+        string $toPath,
+        ?Throwable $previous = null
+    ): static {
+        $message = $previous?->getMessage() ??
+            "Unable to move file from $fromPath to $toPath";
+
         $e = new static($message, 0, $previous);
         $e->from = $fromPath;
         $e->to = $toPath;
@@ -87,8 +102,11 @@ final class MoveFileException extends RuntimeException
      * @param string $toPath Destination path.
      * @return static
      */
-    public static function because(string $reason, string $fromPath, string $toPath): static
-    {
+    public static function because(
+        string $reason,
+        string $fromPath,
+        string $toPath
+    ): static {
         $message = "Unable to move file from $fromPath to $toPath, because $reason";
         $e = new static($message);
         $e->from = $fromPath;

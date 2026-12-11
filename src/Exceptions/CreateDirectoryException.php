@@ -26,7 +26,11 @@ final class CreateDirectoryException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -37,8 +41,11 @@ final class CreateDirectoryException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function atLocation(string $dirname, string $errorMessage = '', ?Throwable $previous = null): static
-    {
+    public static function atLocation(
+        string $dirname,
+        string $errorMessage = '',
+        ?Throwable $previous = null
+    ): static {
         $message = "Unable to create a directory at {$dirname}. {$errorMessage}";
         $e = new static(rtrim($message), 0, $previous);
         $e->path = $dirname;
@@ -54,8 +61,10 @@ final class CreateDirectoryException extends RuntimeException
      * @param Throwable $previous Previous exception.
      * @return static
      */
-    public static function dueToFailure(string $dirname, Throwable $previous): static
-    {
+    public static function dueToFailure(
+        string $dirname,
+        Throwable $previous
+    ): static {
         $reason = $previous instanceof self ? $previous->reason() : '';
         $message = "Unable to create a directory at $dirname. $reason";
         $e = new static(

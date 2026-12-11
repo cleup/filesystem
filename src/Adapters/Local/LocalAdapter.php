@@ -103,22 +103,31 @@ class LocalAdapter implements AdapterInterface
             return;
         }
 
-        $this->ensureDirectoryExists($this->rootLocation, $this->visibility->defaultForDirectories());
+        $this->ensureDirectoryExists(
+            $this->rootLocation,
+            $this->visibility->defaultForDirectories()
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function put(string $path, mixed $contents, array $config = []): void
-    {
+    public function put(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         $this->upload($path, $contents, $config);
     }
 
     /**
      * @inheritDoc
      */
-    public function writeStream(string $path, mixed $contents, array $config = []): void
-    {
+    public function writeStream(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         $this->upload($path, $contents, $config);
     }
 
@@ -130,9 +139,13 @@ class LocalAdapter implements AdapterInterface
      * @param array<string, mixed> $config
      * @throws WriteFileException
      */
-    private function upload(string $path, mixed $contents, array $config = []): void
-    {
+    private function upload(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         $prefixedLocation = $this->prefixer->prefixPath($path);
+
         $this->ensureRootDirectoryExists();
         $this->ensureDirectoryExists(
             dirname($prefixedLocation),
@@ -140,10 +153,18 @@ class LocalAdapter implements AdapterInterface
                 $config[Filesystem::OPTION_DIRECTORY_VISIBILITY] ?? null
             )
         );
+
         error_clear_last();
 
-        if (@file_put_contents($prefixedLocation, $contents, $this->writeFlags) === false) {
-            throw WriteFileException::atLocation($path, error_get_last()['message'] ?? '');
+        if (@file_put_contents(
+            $prefixedLocation,
+            $contents,
+            $this->writeFlags
+        ) === false) {
+            throw WriteFileException::atLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -167,7 +188,10 @@ class LocalAdapter implements AdapterInterface
         error_clear_last();
 
         if (! @unlink($location)) {
-            throw DeleteFileException::atLocation($location, error_get_last()['message'] ?? '');
+            throw DeleteFileException::atLocation(
+                $location,
+                error_get_last()['message'] ?? ''
+            );
         }
     }
 
@@ -182,19 +206,28 @@ class LocalAdapter implements AdapterInterface
             return;
         }
 
-        $contents = $this->listDirectoryRecursively($location, RecursiveIteratorIterator::CHILD_FIRST);
+        $contents = $this->listDirectoryRecursively(
+            $location,
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
 
         /** @var SplFileInfo $file */
         foreach ($contents as $file) {
             if (! $this->deleteFileInfoObject($file)) {
-                throw DeleteDirectoryException::atLocation($path, "Unable to delete file at " . $file->getPathname());
+                throw DeleteDirectoryException::atLocation(
+                    $path,
+                    "Unable to delete file at " . $file->getPathname()
+                );
             }
         }
 
         unset($contents);
 
         if (! @rmdir($location)) {
-            throw DeleteDirectoryException::atLocation($path, error_get_last()['message'] ?? '');
+            throw DeleteDirectoryException::atLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
     }
 
@@ -214,7 +247,10 @@ class LocalAdapter implements AdapterInterface
         }
 
         yield from new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator(
+                $path,
+                FilesystemIterator::SKIP_DOTS
+            ),
             $mode
         );
     }
@@ -248,8 +284,9 @@ class LocalAdapter implements AdapterInterface
             return;
         }
 
-        /** @var SplFileInfo[] $iterator */
-        $iterator = $deep ? $this->listDirectoryRecursively($location) : $this->listDirectory($location);
+        $iterator = $deep
+            ? $this->listDirectoryRecursively($location)
+            : $this->listDirectory($location);
 
         foreach ($iterator as $fileInfo) {
             $pathName = $fileInfo->getPathname();
@@ -266,7 +303,13 @@ class LocalAdapter implements AdapterInterface
                 $lastModified = $fileInfo->getMTime();
                 $isDirectory = $fileInfo->isDir();
 
-                $permissions = octdec(substr(sprintf('%o', $fileInfo->getPerms()), -4));
+                $permissions = octdec(
+                    substr(
+                        sprintf('%o', $fileInfo->getPerms()),
+                        -4
+                    )
+                );
+
                 $visibility = $isDirectory
                     ? $this->visibility->inverseForDirectory($permissions)
                     : $this->visibility->inverseForFile($permissions);
@@ -283,7 +326,9 @@ class LocalAdapter implements AdapterInterface
                         $visibility,
                         $lastModified,
                         $this->finderMimeTypeDetect
-                            ? $this->mimeTypeDetector->detectMimeTypeFromFile(str_replace('\\', '/', $path))
+                            ? $this->mimeTypeDetector->detectMimeTypeFromFile(
+                                str_replace('\\', '/', $pathName)
+                            )
                             : null
                     );
             } catch (Throwable $exception) {
@@ -297,8 +342,11 @@ class LocalAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function move(string $from, string $to, array $config = []): void
-    {
+    public function move(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         $sourcePath = $this->prefixer->prefixPath($from);
         $destinationPath = $this->prefixer->prefixPath($to);
 
@@ -311,7 +359,11 @@ class LocalAdapter implements AdapterInterface
         );
 
         if (! @rename($sourcePath, $destinationPath)) {
-            throw MoveFileException::because(error_get_last()['message'] ?? 'unknown reason', $from, $to);
+            throw MoveFileException::because(
+                error_get_last()['message'] ?? 'unknown reason',
+                $from,
+                $to
+            );
         }
 
         $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -324,18 +376,30 @@ class LocalAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function copy(string $from, string $to, array $config = []): void
-    {
+    public function copy(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         $sourcePath = $this->prefixer->prefixPath($from);
         $destinationPath = $this->prefixer->prefixPath($to);
         $this->ensureRootDirectoryExists();
         $this->ensureDirectoryExists(
             dirname($destinationPath),
-            $this->resolveDirectoryVisibility($config[Filesystem::OPTION_DIRECTORY_VISIBILITY] ?? null)
+            $this->resolveDirectoryVisibility(
+                $config[Filesystem::OPTION_DIRECTORY_VISIBILITY] ?? null
+            )
         );
 
-        if ($sourcePath !== $destinationPath && ! @copy($sourcePath, $destinationPath)) {
-            throw CopyFileException::because(error_get_last()['message'] ?? 'unknown', $from, $to);
+        if (
+            $sourcePath !== $destinationPath &&
+            ! @copy($sourcePath, $destinationPath)
+        ) {
+            throw CopyFileException::because(
+                error_get_last()['message'] ?? 'unknown',
+                $from,
+                $to
+            );
         }
 
         $defaultVisibility = ($config[Filesystem::OPTION_RETAIN_VISIBILITY] ?? true)
@@ -359,7 +423,10 @@ class LocalAdapter implements AdapterInterface
         $contents = @file_get_contents($location);
 
         if ($contents === false) {
-            throw ReadFileException::fromLocation($path, error_get_last()['message'] ?? '');
+            throw ReadFileException::fromLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         return $contents;
@@ -371,11 +438,16 @@ class LocalAdapter implements AdapterInterface
     public function readStream(string $path): mixed
     {
         $location = $this->prefixer->prefixPath($path);
+
         error_clear_last();
+
         $contents = @fopen($location, 'rb');
 
         if ($contents === false) {
-            throw ReadFileException::fromLocation($path, error_get_last()['message'] ?? '');
+            throw ReadFileException::fromLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         return $contents;
@@ -388,8 +460,10 @@ class LocalAdapter implements AdapterInterface
      * @param int $visibility
      * @throws CreateDirectoryException
      */
-    protected function ensureDirectoryExists(string $dirname, int $visibility): void
-    {
+    protected function ensureDirectoryExists(
+        string $dirname,
+        int $visibility
+    ): void {
         if (is_dir($dirname)) {
             return;
         }
@@ -403,9 +477,14 @@ class LocalAdapter implements AdapterInterface
         clearstatcache(true, $dirname);
 
         if (! is_dir($dirname)) {
-            $errorMessage = isset($mkdirError['message']) ? $mkdirError['message'] : '';
+            $errorMessage = isset($mkdirError['message'])
+                ? $mkdirError['message']
+                : '';
 
-            throw CreateDirectoryException::atLocation($dirname, $errorMessage);
+            throw CreateDirectoryException::atLocation(
+                $dirname,
+                $errorMessage
+            );
         }
     }
 
@@ -432,13 +511,15 @@ class LocalAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function createDirectory(string $path, array $config = []): void
-    {
+    public function createDirectory(
+        string $path,
+        array $config = []
+    ): void {
         $this->ensureRootDirectoryExists();
         $location = $this->prefixer->prefixPath($path);
 
-        $visibility = $config[Filesystem::OPTION_VISIBILITY]
-            ?? $config[Filesystem::OPTION_DIRECTORY_VISIBILITY];
+        $visibility = $config[Filesystem::OPTION_DIRECTORY_VISIBILITY]
+            ?? $config[Filesystem::OPTION_VISIBILITY];
 
         $permissions = $this->resolveDirectoryVisibility($visibility);
 
@@ -451,15 +532,20 @@ class LocalAdapter implements AdapterInterface
         error_clear_last();
 
         if (! @mkdir($location, $permissions, true)) {
-            throw CreateDirectoryException::atLocation($path, error_get_last()['message'] ?? '');
+            throw CreateDirectoryException::atLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
     }
 
     /**
      * @inheritDoc
      */
-    public function setVisibility(string $path, string $visibility): void
-    {
+    public function setVisibility(
+        string $path,
+        string $visibility
+    ): void {
         $path = $this->prefixer->prefixPath($path);
         $visibility = is_dir($path)
             ? $this->visibility->forDirectory($visibility)
@@ -479,11 +565,16 @@ class LocalAdapter implements AdapterInterface
         $fileperms = @fileperms($location);
 
         if ($fileperms === false) {
-            throw RetrieveMetadataException::getVisibility($path, error_get_last()['message'] ?? '');
+            throw RetrieveMetadataException::getVisibility(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         $permissions = $fileperms & 0777;
-        $visibility = $this->visibility->inverseForFile($permissions);
+        $visibility = is_dir($location)
+            ? $this->visibility->inverseForDirectory($permissions)
+            : $this->visibility->inverseForFile($permissions);
 
         return new FileAttributes($path, null, $visibility);
     }
@@ -507,19 +598,32 @@ class LocalAdapter implements AdapterInterface
     public function mimeType(string $path): FileAttributes
     {
         $location = $this->prefixer->prefixPath($path);
+
         error_clear_last();
 
         if (! is_file($location)) {
-            throw RetrieveMetadataException::mimeType($location, 'No such file exists.');
+            throw RetrieveMetadataException::mimeType(
+                $location,
+                'No such file exists.'
+            );
         }
 
         $mimeType = $this->mimeTypeDetector->detectMimeTypeFromFile($location);
 
         if ($mimeType === null) {
-            throw RetrieveMetadataException::mimeType($path, error_get_last()['message'] ?? '');
+            throw RetrieveMetadataException::mimeType(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
-        return new FileAttributes($path, null, null, null, $mimeType);
+        return new FileAttributes(
+            $path,
+            null,
+            null,
+            null,
+            $mimeType
+        );
     }
 
     /**
@@ -528,14 +632,24 @@ class LocalAdapter implements AdapterInterface
     public function lastModified(string $path): FileAttributes
     {
         $location = $this->prefixer->prefixPath($path);
+
         error_clear_last();
+
         $lastModified = @filemtime($location);
 
         if ($lastModified === false) {
-            throw RetrieveMetadataException::lastModified($path, error_get_last()['message'] ?? '');
+            throw RetrieveMetadataException::lastModified(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
-        return new FileAttributes($path, null, null, $lastModified);
+        return new FileAttributes(
+            $path,
+            null,
+            null,
+            $lastModified
+        );
     }
 
     /**
@@ -544,13 +658,20 @@ class LocalAdapter implements AdapterInterface
     public function size(string $path): FileAttributes
     {
         $location = $this->prefixer->prefixPath($path);
+
         error_clear_last();
 
-        if (is_file($location) && ($fileSize = @filesize($location)) !== false) {
+        if (
+            is_file($location) &&
+            ($fileSize = @filesize($location)) !== false
+        ) {
             return new FileAttributes($path, $fileSize);
         }
 
-        throw RetrieveMetadataException::size($path, error_get_last()['message'] ?? '');
+        throw RetrieveMetadataException::size(
+            $path,
+            error_get_last()['message'] ?? ''
+        );
     }
 
     /**
@@ -579,13 +700,19 @@ class LocalAdapter implements AdapterInterface
      * @param int $visibility
      * @throws SetVisibilityException
      */
-    private function setPermissions(string $location, int $visibility): void
-    {
+    private function setPermissions(
+        string $location,
+        int $visibility
+    ): void {
         error_clear_last();
 
         if (! @chmod($location, $visibility)) {
             $extraMessage = error_get_last()['message'] ?? '';
-            throw SetVisibilityException::atLocation($this->prefixer->stripPrefix($location), $extraMessage);
+
+            throw SetVisibilityException::atLocation(
+                $this->prefixer->stripPrefix($location),
+                $extraMessage
+            );
         }
     }
 }

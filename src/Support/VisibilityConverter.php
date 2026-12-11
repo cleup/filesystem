@@ -100,8 +100,10 @@ class VisibilityConverter implements VisibilityConverterInterface
      * @param string $defaultForDirectories
      * @return static
      */
-    public static function fromArray(array $permissionMap, string $defaultForDirectories = Filesystem::VISIBILITY_PRIVATE): static
-    {
+    public static function fromArray(
+        array $permissionMap,
+        string $defaultForDirectories = Filesystem::VISIBILITY_PRIVATE
+    ): static {
         return new static(
             filePublic: $permissionMap['file']['public'] ?? 0644,
             filePrivate: $permissionMap['file']['private'] ?? 0600,

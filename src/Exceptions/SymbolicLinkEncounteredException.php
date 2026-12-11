@@ -26,7 +26,11 @@ final class SymbolicLinkEncounteredException extends RuntimeException implements
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -47,7 +51,10 @@ final class SymbolicLinkEncounteredException extends RuntimeException implements
      */
     public static function atLocation(string $pathName): static
     {
-        $e = new static("Unsupported symbolic link encountered at path $pathName");
+        $e = new static(
+            "Unsupported symbolic link encountered at path $pathName"
+        );
+
         $e->path = $pathName;
 
         return $e;

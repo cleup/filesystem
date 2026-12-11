@@ -68,7 +68,10 @@ final class PathPrefixer
     {
         $prefixedPath = $this->prefixPath(rtrim($path, '\\/'));
 
-        if ($prefixedPath === '' || substr($prefixedPath, -1) === $this->separator) {
+        if (
+            $prefixedPath === '' ||
+            substr($prefixedPath, -1) === $this->separator
+        ) {
             return $prefixedPath;
         }
 

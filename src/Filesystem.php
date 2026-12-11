@@ -70,8 +70,10 @@ class Filesystem
      * @param array<string, mixed> $config Additional configuration.
      * @return DriverInterface|null
      */
-    public function manager(string $name, array $config = []): ?DriverInterface
-    {
+    public function manager(
+        string $name,
+        array $config = []
+    ): ?DriverInterface {
         $args = [$config, $this->debug];
         $driverName = sprintf(
             "\\" . __NAMESPACE__ . "\Drivers\%sDriver",
@@ -102,8 +104,10 @@ class Filesystem
      * @return mixed
      * @throws DriverMethodException
      */
-    public function __call(string $method, array $arguments): mixed
-    {
+    public function __call(
+        string $method,
+        array $arguments
+    ): mixed {
         $className = Driver::class;
 
         if (method_exists($className, $method)) {

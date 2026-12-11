@@ -71,8 +71,10 @@ class Finder implements IteratorAggregate
 
         usort(
             $listing,
-            static fn(FinderAttributesInterface $a, FinderAttributesInterface $b): int =>
-            $a->path() <=> $b->path()
+            static fn(
+                FinderAttributesInterface $a,
+                FinderAttributesInterface $b
+            ): int => $a->path() <=> $b->path()
         );
 
         return new static($listing);

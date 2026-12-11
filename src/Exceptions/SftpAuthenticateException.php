@@ -28,7 +28,12 @@ class SftpAuthenticateException extends RuntimeException implements FilesystemEx
         ?Throwable $previous = null,
         ?string $lastError = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
+        
         $this->connectionError = $lastError;
     }
 

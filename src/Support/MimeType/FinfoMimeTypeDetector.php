@@ -53,13 +53,22 @@ class FinfoMimeTypeDetector implements MimeTypeDetectorInterface, ExtensionLooku
     /**
      * @inheritDoc
      */
-    public function detectMimeType(string $path, mixed $contents): ?string
-    {
+    public function detectMimeType(
+        string $path,
+        mixed $contents
+    ): ?string {
         $mimeType = is_string($contents)
             ? (@$this->finfo->buffer($this->takeSample($contents)) ?: null)
             : null;
 
-        if ($mimeType !== null && ! in_array($mimeType, $this->inconclusiveMimetypes, true)) {
+        if (
+            $mimeType !== null &&
+            ! in_array(
+                $mimeType,
+                $this->inconclusiveMimetypes,
+                true
+            )
+        ) {
             return $mimeType;
         }
 
@@ -71,7 +80,9 @@ class FinfoMimeTypeDetector implements MimeTypeDetectorInterface, ExtensionLooku
      */
     public function detectMimeTypeFromPath(string $path): ?string
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(
+            pathinfo($path, PATHINFO_EXTENSION)
+        );
 
         return $this->extensionMap->lookupMimeType($extension);
     }
@@ -89,7 +100,9 @@ class FinfoMimeTypeDetector implements MimeTypeDetectorInterface, ExtensionLooku
      */
     public function detectMimeTypeFromBuffer(string $contents): ?string
     {
-        return @$this->finfo->buffer($this->takeSample($contents)) ?: null;
+        return @$this->finfo->buffer(
+            $this->takeSample($contents)
+        ) ?: null;
     }
 
     /**

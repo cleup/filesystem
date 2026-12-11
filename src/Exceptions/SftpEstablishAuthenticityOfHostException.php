@@ -24,7 +24,11 @@ class SftpEstablishAuthenticityOfHostException extends RuntimeException implemen
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -35,6 +39,8 @@ class SftpEstablishAuthenticityOfHostException extends RuntimeException implemen
      */
     public static function becauseTheAuthenticityCantBeEstablished(string $host): static
     {
-        return new static("The authenticity of host $host can't be established.");
+        return new static(
+            "The authenticity of host $host can't be established."
+        );
     }
 }

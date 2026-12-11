@@ -12,7 +12,7 @@ use Cleup\Filesystem\Interfaces\FinderFileAttributesInterface;
  */
 class FileAttributes extends FinderAttributes implements FinderFileAttributesInterface
 {
-    private string $type = FinderFileAttributesInterface::TYPE_FILE;
+    protected string $type = FinderFileAttributesInterface::TYPE_FILE;
 
     /**
      * @param string $path File path.
@@ -23,12 +23,12 @@ class FileAttributes extends FinderAttributes implements FinderFileAttributesInt
      * @param array<string, mixed> $extraMetadata Additional metadata.
      */
     public function __construct(
-        private string $path,
-        private ?int $fileSize = null,
-        private ?string $visibility = null,
-        private ?int $lastModified = null,
-        private ?string $mimeType = null,
-        private array $extraMetadata = [],
+        protected string $path,
+        protected ?int $fileSize = null,
+        protected ?string $visibility = null,
+        protected ?int $lastModified = null,
+        protected ?string $mimeType = null,
+        protected array $extraMetadata = [],
     ) {
         $this->path = ltrim($this->path, '/');
     }
@@ -120,7 +120,7 @@ class FileAttributes extends FinderAttributes implements FinderFileAttributesInt
     public function withPath(string $path): static
     {
         $clone = clone $this;
-        $clone->path = $path;
+        $clone->path = ltrim($path, '/');
 
         return $clone;
     }

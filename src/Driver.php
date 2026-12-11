@@ -72,13 +72,10 @@ abstract class Driver implements DriverInterface
             );
         }
 
-        $defaultConfig = $this->configure() ?? [];
-
-        if ($defaultConfig !== []) {
-            $config = array_merge($defaultConfig, $config);
-        }
-
-        $this->config = $config;
+        $this->config = array_merge(
+            $this->configure() ?? [],
+            $config
+        );
         $this->mountDriver();
     }
 
@@ -104,8 +101,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function getConfig(?string $key = null, mixed $default = null): mixed
-    {
+    public function getConfig(
+        ?string $key = null,
+        mixed $default = null
+    ): mixed {
         if ($key === null) {
             return $this->config;
         }
@@ -127,8 +126,9 @@ abstract class Driver implements DriverInterface
      * @param VisibilityConverter|null $converter Optional existing converter.
      * @return VisibilityConverter
      */
-    protected function visibilityConverter(?VisibilityConverter $converter = null): VisibilityConverter
-    {
+    protected function visibilityConverter(
+        ?VisibilityConverter $converter = null
+    ): VisibilityConverter {
         return $converter ?? VisibilityConverter::fromArray(
             $this->getConfig('permissions', []),
             $this->getConfig(Filesystem::OPTION_DIRECTORY_VISIBILITY)
@@ -144,8 +144,10 @@ abstract class Driver implements DriverInterface
      * @param array<int, string> $items
      * @return array<string, mixed>
      */
-    protected function onlyArrayItems(array $arr, array $items = []): array
-    {
+    protected function onlyArrayItems(
+        array $arr,
+        array $items = []
+    ): array {
         return array_intersect_key(
             $arr,
             array_flip($items)
@@ -204,30 +206,30 @@ abstract class Driver implements DriverInterface
      */
     private function mountDriver(): void
     {
-        $adapter = $this->create();
-
-        $this->adapter = $adapter;
+        $this->adapter = $this->create();
     }
 
     /**
      * @inheritDoc
      */
-    public function path(string $path, bool $normalize = false): string
-    {
-        $fullPath = $this->prefixer->prefixPath($path);
-
+    public function path(
+        string $path,
+        bool $normalize = false
+    ): string {
         if ($normalize) {
-            return Path::normalizePath($fullPath);
+            $path = Path::normalizePath($path);
         }
 
-        return $fullPath;
+        return $this->prefixer->prefixPath($path);
     }
 
     /**
      * @inheritDoc
      */
-    public function name(string $path, bool $pathPrefix = true): string
-    {
+    public function name(
+        string $path,
+        bool $pathPrefix = true
+    ): string {
         return pathinfo(
             $pathPrefix ? $this->path($path) : $path,
             PATHINFO_FILENAME
@@ -237,8 +239,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function basename(string $path, bool $pathPrefix = true): string
-    {
+    public function basename(
+        string $path,
+        bool $pathPrefix = true
+    ): string {
         return pathinfo(
             $pathPrefix ? $this->path($path) : $path,
             PATHINFO_BASENAME
@@ -248,8 +252,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function dirname(string $path, bool $pathPrefix = true): string
-    {
+    public function dirname(
+        string $path,
+        bool $pathPrefix = true
+    ): string {
         return pathinfo(
             $pathPrefix ? $this->path($path) : $path,
             PATHINFO_DIRNAME
@@ -259,8 +265,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function extension(string $path, bool $pathPrefix = true): string
-    {
+    public function extension(
+        string $path,
+        bool $pathPrefix = true
+    ): string {
         return pathinfo(
             $pathPrefix ? $this->path($path) : $path,
             PATHINFO_EXTENSION
@@ -270,8 +278,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function uniqueHashedName(string $path, bool $isExtension = true): string
-    {
+    public function uniqueHashedName(
+        string $path,
+        bool $isExtension = true
+    ): string {
         $name = $this->name($path);
         $extension = $this->extension($path);
 
@@ -332,15 +342,22 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function json(string $path, int $flags = 0): ?array
-    {
+    public function json(
+        string $path,
+        int $flags = 0
+    ): ?array {
         $content = $this->get($path);
 
         if ($content === null) {
             return null;
         }
 
-        return json_decode($content, true, 512, $flags);
+        return json_decode(
+            $content,
+            true,
+            512,
+            $flags
+        );
     }
 
     /**
@@ -384,20 +401,46 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function checksum(string $path, array $config = []): string|false
-    {
+    public function checksum(
+        string $path,
+        array $config = []
+    ): string|false {
         $config = $this->combiningOptions($config);
+        $algo = (string) ($config['checksum_algo'] ?? 'md5');
+
+        if (! in_array($algo, hash_algos(), true)) {
+            $exception = new InvalidChecksumAlgoException(
+                sprintf('The "%s" hashing algorithm is not supported.', $algo)
+            );
+
+            if ($this->isDebug()) {
+                throw $exception;
+            }
+
+            return false;
+        }
+
+        $stream = null;
 
         try {
             $stream = $this->readStream($path);
-            $algo = (string) ($config['checksum_algo'] ?? 'md5');
             $context = hash_init($algo);
             hash_update_stream($context, $stream);
 
             return hash_final($context);
-        } catch (InvalidChecksumAlgoException $exception) {
+        } catch (\ValueError $exception) {
+            $invalid = new InvalidChecksumAlgoException(
+                sprintf('The "%s" hashing algorithm is not supported.', $algo),
+                0,
+                $exception
+            );
+
             if ($this->isDebug()) {
-                throw $exception;
+                throw $invalid;
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
             }
         }
 
@@ -407,13 +450,19 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function finder(string $path, bool $deep = false): Finder
-    {
+    public function finder(
+        string $path,
+        bool $deep = false
+    ): Finder {
         $path = Path::normalizePath($path);
         $listing = $this->adapter->finder($path, $deep);
 
         return new Finder(
-            $this->finderGenerator($path, $deep, $listing)
+            $this->finderGenerator(
+                $path,
+                $deep,
+                $listing
+            )
         );
     }
 
@@ -425,47 +474,78 @@ abstract class Driver implements DriverInterface
      * @param Generator $listing
      * @return Generator
      */
-    private function finderGenerator(string $path, bool $deep, Generator $listing): Generator
-    {
+    private function finderGenerator(
+        string $path,
+        bool $deep,
+        Generator $listing
+    ): Generator {
         try {
             foreach ($listing as $item) {
                 yield $item;
             }
         } catch (Throwable $exception) {
-            throw FinderException::atLocation($path, $deep, $exception);
+            throw FinderException::atLocation(
+                $path,
+                $deep,
+                $exception
+            );
         }
     }
 
     /**
      * @inheritDoc
      */
-    public function files(?string $directory = null, bool $recursive = false): array
-    {
+    public function files(
+        ?string $directory = null,
+        bool $recursive = false
+    ): array {
         return $this->finder($directory ?? '', $recursive)
-            ->filter(fn(FinderFileAttributesInterface $attributes): bool => $attributes->isFile())
+            ->filter(
+                fn(
+                    FinderAttributesInterface $attributes
+                ): bool => $attributes->isFile()
+            )
             ->sortByPath()
-            ->map(fn(FinderFileAttributesInterface $attributes): string => $attributes->path())
+            ->map(
+                fn(
+                    FinderAttributesInterface $attributes
+                ): string => $attributes->path()
+            )
             ->toArray();
     }
 
     /**
      * @inheritDoc
      */
-    public function directories(?string $directory = null, bool $recursive = false): array
-    {
+    public function directories(
+        ?string $directory = null,
+        bool $recursive = false
+    ): array {
         return $this->finder($directory ?? '', $recursive)
-            ->filter(fn(FinderAttributesInterface $attributes): bool => $attributes->isDir())
-            ->map(fn(FinderAttributesInterface $attributes): string => $attributes->path())
+            ->filter(
+                fn(
+                    FinderAttributesInterface $attributes
+                ): bool => $attributes->isDir()
+            )
+            ->map(
+                fn(
+                    FinderAttributesInterface $attributes
+                ): string => $attributes->path()
+            )
             ->toArray();
     }
 
     /**
      * @inheritDoc
      */
-    public function fileMap(?string $directory = null, bool $recursive = false): array
-    {
-        return $this->finder($directory ?? '', $recursive)
-            ->map(function (FinderAttributesInterface|FinderFileAttributesInterface $attributes) use ($recursive): array {
+    public function fileMap(
+        ?string $directory = null,
+        bool $recursive = false
+    ): array {
+        return $this->finder($directory ?? '', false)
+            ->map(function (
+                FinderAttributesInterface|FinderFileAttributesInterface $attributes
+            ) use ($recursive): array {
                 $item = [
                     'name' => $this->name($attributes->path()),
                     'type' => $attributes->isDir() ? 'directory' : 'file',
@@ -480,7 +560,10 @@ abstract class Driver implements DriverInterface
                 }
 
                 if ($recursive && $attributes->isDir()) {
-                    $item['list'] = $this->fileMap($attributes->path(), $recursive);
+                    $item['list'] = $this->fileMap(
+                        $attributes->path(),
+                        $recursive
+                    );
                 }
 
                 return $item;
@@ -500,8 +583,10 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function setVisibility(string $path, string $visibility): bool
-    {
+    public function setVisibility(
+        string $path,
+        string $visibility
+    ): bool {
         try {
             $this->adapter->setVisibility(
                 Path::normalizePath($path),
@@ -521,26 +606,38 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function put(string $path, mixed $contents, array|string $config = []): bool
-    {
+    public function put(
+        string $path,
+        mixed $contents,
+        array|string $config = []
+    ): bool {
         $config = is_string($config)
             ? ['visibility' => $config]
             : (array) $config;
 
         $config = $this->combiningOptions($config);
+        $path = Path::normalizePath($path);
 
         try {
             if ($contents instanceof StreamInterface) {
-                $this->adapter->writeStream($path, $contents->detach(), $config);
+                $this->adapter->writeStream(
+                    $path,
+                    $contents->detach(),
+                    $config
+                );
 
                 return true;
             }
 
             if (is_resource($contents)) {
-                $this->adapter->writeStream($path, $contents, $config);
+                $this->adapter->writeStream(
+                    $path,
+                    $contents,
+                    $config
+                );
             } else {
                 $this->adapter->put(
-                    Path::normalizePath($path),
+                    $path,
                     $contents,
                     $config
                 );
@@ -559,23 +656,31 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function writeStream(string $path, mixed $contents, array $config = []): bool
-    {
+    public function writeStream(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): bool {
         if ($this->isDebug()) {
             if (! is_resource($contents)) {
                 throw new InvalidStreamProvidedException(
-                    "Invalid stream provided, expected stream resource, received " . gettype($contents)
+                    'Invalid stream provided, expected stream resource, '
+                        . 'received ' . gettype($contents)
                 );
             }
 
             if (get_resource_type($contents) !== 'stream') {
                 throw new InvalidStreamProvidedException(
-                    "Invalid stream provided, expected stream resource, received resource of type " . get_resource_type($contents)
+                    'Invalid stream provided, expected stream resource, '
+                        . 'received resource of type ' . get_resource_type($contents)
                 );
             }
         }
 
-        if (ftell($contents) !== 0 && stream_get_meta_data($contents)['seekable']) {
+        if (
+            ftell($contents) !== 0 &&
+            stream_get_meta_data($contents)['seekable']
+        ) {
             rewind($contents);
         }
 
@@ -599,8 +704,12 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function prepend(string $path, string $data, string $separator = PHP_EOL, array $config = []): bool
-    {
+    public function prepend(
+        string $path,
+        string $data,
+        string $separator = PHP_EOL,
+        array $config = []
+    ): bool {
         if ($this->fileExists($path)) {
             return $this->put(
                 $path,
@@ -609,14 +718,22 @@ abstract class Driver implements DriverInterface
             );
         }
 
-        return $this->put($path, $data, $config);
+        return $this->put(
+            $path,
+            $data,
+            $config
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function append(string $path, string $data, string $separator = PHP_EOL, array $config = []): bool
-    {
+    public function append(
+        string $path,
+        string $data,
+        string $separator = PHP_EOL,
+        array $config = []
+    ): bool {
         if ($this->fileExists($path)) {
             return $this->put(
                 $path,
@@ -625,17 +742,9 @@ abstract class Driver implements DriverInterface
             );
         }
 
-        return $this->put($path, $data, $config);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function replaceInFile(array|string $search, array|string $replace, string $path, array $config = []): bool
-    {
         return $this->put(
             $path,
-            str_replace($search, $replace, $this->get($path)),
+            $data,
             $config
         );
     }
@@ -643,8 +752,30 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function createDirectory(string $path, array $config = []): bool
-    {
+    public function replaceInFile(
+        array|string $search,
+        array|string $replace,
+        string $path,
+        array $config = []
+    ): bool {
+        return $this->put(
+            $path,
+            str_replace(
+                $search,
+                $replace,
+                $this->get($path)
+            ),
+            $config
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createDirectory(
+        string $path,
+        array $config = []
+    ): bool {
         try {
             $this->adapter->createDirectory(
                 Path::normalizePath($path),
@@ -670,9 +801,9 @@ abstract class Driver implements DriverInterface
             $this->adapter->deleteDirectory(
                 Path::normalizePath($path)
             );
-        } catch (DeleteDirectoryException $e) {
-            if ($this->debug) {
-                throw $e;
+        } catch (DeleteDirectoryException $exception) {
+            if ($this->isDebug()) {
+                throw $exception;
             }
 
             return false;
@@ -709,19 +840,26 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function move(string $from, string $to, array $config = []): bool
-    {
+    public function move(
+        string $from,
+        string $to,
+        array $config = []
+    ): bool {
         try {
             $config = $this->combiningMoveAndCopyOptions($config);
             $from = Path::normalizePath($from);
             $to = Path::normalizePath($to);
 
             if ($from === $to) {
-                $strategy = $config[Filesystem::OPTION_MOVE_IDENTICAL_PATH] ?? static::STRATEGY_TRY;
+                $strategy = $config[Filesystem::OPTION_MOVE_IDENTICAL_PATH]
+                    ?? static::STRATEGY_TRY;
 
                 if ($strategy === static::STRATEGY_FAIL) {
                     if ($this->isDebug()) {
-                        throw MoveFileException::fromAndToAreTheSame($from, $to);
+                        throw MoveFileException::fromAndToAreTheSame(
+                            $from,
+                            $to
+                        );
                     }
 
                     return false;
@@ -732,12 +870,16 @@ abstract class Driver implements DriverInterface
                 }
             }
 
-            $this->adapter->move($from, $to, $config);
+            $this->adapter->move(
+                $from,
+                $to,
+                $config
+            );
 
             return true;
-        } catch (MoveFileException $e) {
-            if ($this->debug) {
-                throw $e;
+        } catch (MoveFileException $exception) {
+            if ($this->isDebug()) {
+                throw $exception;
             }
         }
 
@@ -747,19 +889,26 @@ abstract class Driver implements DriverInterface
     /**
      * @inheritDoc
      */
-    public function copy(string $from, string $to, array $config = []): bool
-    {
+    public function copy(
+        string $from,
+        string $to,
+        array $config = []
+    ): bool {
         try {
             $config = $this->combiningMoveAndCopyOptions($config);
             $from = Path::normalizePath($from);
             $to = Path::normalizePath($to);
 
             if ($from === $to) {
-                $strategy = $config[Filesystem::OPTION_COPY_IDENTICAL_PATH] ?? static::STRATEGY_TRY;
+                $strategy = $config[Filesystem::OPTION_COPY_IDENTICAL_PATH]
+                    ?? static::STRATEGY_TRY;
 
                 if ($strategy === static::STRATEGY_FAIL) {
                     if ($this->isDebug()) {
-                        throw CopyFileException::fromAndToAreTheSame($from, $to);
+                        throw CopyFileException::fromAndToAreTheSame(
+                            $from,
+                            $to
+                        );
                     }
 
                     return false;
@@ -779,9 +928,9 @@ abstract class Driver implements DriverInterface
             $this->adapter->copy($from, $to, $config);
 
             return true;
-        } catch (CopyFileException $e) {
-            if ($this->debug) {
-                throw $e;
+        } catch (CopyFileException $exception) {
+            if ($this->isDebug()) {
+                throw $exception;
             }
         }
 
@@ -796,8 +945,7 @@ abstract class Driver implements DriverInterface
      */
     private function combiningMoveAndCopyOptions(array $config): array
     {
-        $retainVisibility = $config[Filesystem::OPTION_RETAIN_VISIBILITY]
-            ?? ($config[Filesystem::OPTION_RETAIN_VISIBILITY] ?? true);
+        $retainVisibility = $config[Filesystem::OPTION_RETAIN_VISIBILITY] ?? true;
 
         $fullConfig = $this->combiningOptions($config);
 
@@ -805,7 +953,7 @@ abstract class Driver implements DriverInterface
             $retainVisibility &&
             ! array_key_exists(Filesystem::OPTION_VISIBILITY, $config)
         ) {
-            $fullConfig = $this->excludeOptions(Filesystem::OPTION_VISIBILITY);
+            unset($fullConfig[Filesystem::OPTION_VISIBILITY]);
         }
 
         return $fullConfig;

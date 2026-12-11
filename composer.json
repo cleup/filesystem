@@ -1,9 +1,22 @@
 {
     "name": "cleup/filesystem",
     "version": "1.1.5",
-    "description": "Easy file system management",
+    "description": "Unified filesystem API for local, FTP and SFTP storage: one set of methods for any disk, plus an upload pipeline with validation, name sanitizing and visibility handling",
     "type": "library",
     "license": "MIT",
+    "keywords": [
+        "filesystem",
+        "storage",
+        "abstraction",
+        "local",
+        "ftp",
+        "ftps",
+        "sftp",
+        "upload",
+        "file upload",
+        "validation",
+        "visibility"
+    ],
     "autoload": {
         "psr-4": {
             "Cleup\\Filesystem\\": "src/"
