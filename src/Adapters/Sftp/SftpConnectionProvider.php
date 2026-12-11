@@ -19,8 +19,6 @@ use phpseclib3\System\SSH\Agent;
 use Throwable;
 
 use function base64_decode;
-use function implode;
-use function str_split;
 
 /**
  * SFTP connection provider for the file upload library.

@@ -14,7 +14,7 @@ use function ucwords;
  * Base class for file/directory attributes with array access support.
  * Provides property access via array syntax for the file upload library.
  */
-class FinderAttributes
+abstract class FinderAttributes
 {
     /**
      * Convert an offset name to camelCase property name.
