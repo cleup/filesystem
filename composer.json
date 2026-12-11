@@ -1,6 +1,6 @@
 {
     "name": "cleup/filesystem",
-    "version": "1.1.5",
+    "version": "1.2.0",
     "description": "Unified filesystem API for local, FTP and SFTP storage: one set of methods for any disk, plus an upload pipeline with validation, name sanitizing and visibility handling",
     "type": "library",
     "license": "MIT",
