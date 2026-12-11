@@ -24,7 +24,11 @@ final class FtpConnectToHostException extends RuntimeException implements FtpCon
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -36,11 +40,17 @@ final class FtpConnectToHostException extends RuntimeException implements FtpCon
      * @param string $reason Additional reason for the failure.
      * @return static
      */
-    public static function forHost(string $host, int $port, bool $ssl, string $reason = ''): static
-    {
+    public static function forHost(
+        string $host,
+        int $port,
+        bool $ssl,
+        string $reason = ''
+    ): static {
         $usingSsl = $ssl ? ', using ssl' : '';
 
-        return new static("Unable to connect to host $host at port $port$usingSsl. $reason");
+        return new static(
+            "Unable to connect to host $host at port $port$usingSsl. $reason"
+        );
     }
 
     /**
@@ -50,8 +60,14 @@ final class FtpConnectToHostException extends RuntimeException implements FtpCon
      * @param Throwable|null $exception Previous exception.
      * @return static
      */
-    public static function atHostname(string $host, ?Throwable $exception = null): static
-    {
-        return new static("Unable to connect to host $host", 0, $exception);
+    public static function atHostname(
+        string $host,
+        ?Throwable $exception = null
+    ): static {
+        return new static(
+            "Unable to connect to host $host",
+            0,
+            $exception
+        );
     }
 }

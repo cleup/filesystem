@@ -62,15 +62,24 @@ class FtpConnectionProvider implements FtpConnectionProviderInterface
      * @return resource|\FTP\Connection
      * @throws FtpConnectToHostException
      */
-    private function createConnectionResource(string $host, int $port, int $timeout, bool $ssl): mixed
-    {
+    private function createConnectionResource(
+        string $host,
+        int $port,
+        int $timeout,
+        bool $ssl
+    ): mixed {
         error_clear_last();
         $connection = $ssl
             ? @ftp_ssl_connect($host, $port, $timeout)
             : @ftp_connect($host, $port, $timeout);
 
         if ($connection === false) {
-            throw FtpConnectToHostException::forHost($host, $port, $ssl, error_get_last()['message'] ?? '');
+            throw FtpConnectToHostException::forHost(
+                $host,
+                $port,
+                $ssl,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         return $connection;
@@ -83,9 +92,17 @@ class FtpConnectionProvider implements FtpConnectionProviderInterface
      * @param resource|\FTP\Connection $connection Active FTP connection.
      * @throws FtpAuthenticateException
      */
-    private function authenticate(FtpConnectionOptions $options, mixed $connection): void
-    {
-        if (! @ftp_login($connection, $options->username(), $options->password())) {
+    private function authenticate(
+        FtpConnectionOptions $options,
+        mixed $connection
+    ): void {
+        if (
+            ! @ftp_login(
+                $connection,
+                $options->username(),
+                $options->password()
+            )
+        ) {
             throw new FtpAuthenticateException();
         }
     }
@@ -97,15 +114,20 @@ class FtpConnectionProvider implements FtpConnectionProviderInterface
      * @param resource|\FTP\Connection $connection Active FTP connection.
      * @throws FtpEnableUtf8ModeException
      */
-    private function enableUtf8Mode(FtpConnectionOptions $options, mixed $connection): void
-    {
+    private function enableUtf8Mode(
+        FtpConnectionOptions $options,
+        mixed $connection
+    ): void {
         if (! $options->utf8()) {
             return;
         }
 
         $response = @ftp_raw($connection, "OPTS UTF8 ON");
+        $code = is_array($response) && isset($response[0])
+            ? substr((string) $response[0], 0, 3)
+            : null;
 
-        if (! in_array(substr($response[0], 0, 3), ['200', '202'], true)) {
+        if (! in_array($code, ['200', '202'], true)) {
             throw new FtpEnableUtf8ModeException(
                 'Could not set UTF-8 mode for connection: ' . $options->host() . '::' . $options->port()
             );
@@ -119,15 +141,23 @@ class FtpConnectionProvider implements FtpConnectionProviderInterface
      * @param resource|\FTP\Connection $connection Active FTP connection.
      * @throws FtpSetOptionException
      */
-    private function ignorePassiveAddress(FtpConnectionOptions $options, mixed $connection): void
-    {
+    private function ignorePassiveAddress(
+        FtpConnectionOptions $options,
+        mixed $connection
+    ): void {
         $ignorePassiveAddress = $options->ignorePassiveAddress();
 
         if (! is_bool($ignorePassiveAddress) || ! defined('FTP_USEPASVADDRESS')) {
             return;
         }
 
-        if (! @ftp_set_option($connection, FTP_USEPASVADDRESS, ! $ignorePassiveAddress)) {
+        if (
+            ! @ftp_set_option(
+                $connection,
+                FTP_USEPASVADDRESS,
+                ! $ignorePassiveAddress
+            )
+        ) {
             throw FtpSetOptionException::whileSettingOption('FTP_USEPASVADDRESS');
         }
     }
@@ -139,8 +169,10 @@ class FtpConnectionProvider implements FtpConnectionProviderInterface
      * @param resource|\FTP\Connection $connection Active FTP connection.
      * @throws FtpMakeConnectionPassiveException
      */
-    private function makeConnectionPassive(FtpConnectionOptions $options, mixed $connection): void
-    {
+    private function makeConnectionPassive(
+        FtpConnectionOptions $options,
+        mixed $connection
+    ): void {
         if (! @ftp_pasv($connection, $options->passive())) {
             throw new FtpMakeConnectionPassiveException(
                 'Could not set passive mode for connection: ' . $options->host() . '::' . $options->port()

@@ -26,7 +26,11 @@ class InvalidVisibilityProvidedException extends InvalidArgumentException implem
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -36,8 +40,10 @@ class InvalidVisibilityProvidedException extends InvalidArgumentException implem
      * @param string $expectedMessage Description of what was expected.
      * @return static
      */
-    public static function withVisibility(string $visibility, string $expectedMessage): static
-    {
+    public static function withVisibility(
+        string $visibility,
+        string $expectedMessage
+    ): static {
         $provided = var_export($visibility, true);
         $message = "Invalid visibility provided. Expected {$expectedMessage}, received {$provided}";
 

@@ -23,7 +23,11 @@ final class FinderException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -34,10 +38,15 @@ final class FinderException extends RuntimeException
      * @param Throwable $previous Previous exception.
      * @return static
      */
-    public static function atLocation(string $path, bool $deep, Throwable $previous): static
-    {
-        $message = "Unable to list contents for '$path', " . ($deep ? 'deep' : 'shallow') . " listing\n\n"
-            . 'Reason: ' . $previous->getMessage();
+    public static function atLocation(
+        string $path,
+        bool $deep,
+        Throwable $previous
+    ): static {
+        $message = "Unable to list contents for '$path', " .
+            ($deep ? 'deep' : 'shallow') .
+            " listing\n\n" .
+            'Reason: ' . $previous->getMessage();
 
         return new static($message, 0, $previous);
     }

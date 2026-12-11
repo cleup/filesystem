@@ -24,7 +24,11 @@ final class FtpResolveConnectionRootException extends RuntimeException implement
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -34,8 +38,10 @@ final class FtpResolveConnectionRootException extends RuntimeException implement
      * @param string $reason Additional reason for the failure.
      * @return static
      */
-    public static function itDoesNotExist(string $root, string $reason = ''): static
-    {
+    public static function itDoesNotExist(
+        string $root,
+        string $reason = ''
+    ): static {
         return new static(
             'Unable to resolve connection root. It does not seem to exist: ' . $root . "\nreason: $reason"
         );

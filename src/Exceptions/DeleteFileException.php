@@ -26,7 +26,11 @@ final class DeleteFileException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -37,8 +41,11 @@ final class DeleteFileException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function atLocation(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function atLocation(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         $e = new static(
             rtrim("Unable to delete file located at: {$path}. {$reason}"),
             0,

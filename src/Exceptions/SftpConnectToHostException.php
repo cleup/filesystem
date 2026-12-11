@@ -24,7 +24,11 @@ class SftpConnectToHostException extends RuntimeException implements FilesystemE
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -34,8 +38,10 @@ class SftpConnectToHostException extends RuntimeException implements FilesystemE
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function atHostname(string $host, ?Throwable $previous = null): static
-    {
+    public static function atHostname(
+        string $host,
+        ?Throwable $previous = null
+    ): static {
         return new static(
             "Unable to connect to host: $host",
             0,

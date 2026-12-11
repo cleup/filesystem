@@ -26,7 +26,11 @@ final class ReadFileException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -37,8 +41,11 @@ final class ReadFileException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function fromLocation(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function fromLocation(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         $e = new static(
             rtrim("Unable to read file from path: {$path}. {$reason}"),
             0,

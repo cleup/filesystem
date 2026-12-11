@@ -61,8 +61,10 @@ class FinderAttributes
      * @return void
      * @throws RuntimeException
      */
-    public function offsetSet(mixed $offset, mixed $value): void
-    {
+    public function offsetSet(
+        mixed $offset,
+        mixed $value
+    ): void {
         throw new RuntimeException('Properties can not be manipulated');
     }
 
@@ -73,8 +75,9 @@ class FinderAttributes
      * @return void
      * @throws RuntimeException
      */
-    public function offsetUnset(mixed $offset): void
-    {
+    public function offsetUnset(
+        mixed $offset
+    ): void {
         throw new RuntimeException('Properties can not be manipulated');
     }
 }

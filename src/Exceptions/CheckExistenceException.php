@@ -23,7 +23,11 @@ class CheckExistenceException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -33,8 +37,10 @@ class CheckExistenceException extends RuntimeException
      * @param Throwable|null $exception Previous exception.
      * @return static
      */
-    public static function forLocation(string $path, ?Throwable $exception = null): static
-    {
+    public static function forLocation(
+        string $path,
+        ?Throwable $exception = null
+    ): static {
         return new static(
             "Unable to check existence for: {$path}",
             0,

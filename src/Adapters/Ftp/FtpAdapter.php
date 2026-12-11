@@ -108,7 +108,10 @@ class FtpAdapter implements AdapterInterface
     {
         start:
         if (! $this->hasFtpConnection()) {
-            $this->connection = $this->connectionProvider->createConnection($this->connectionOptions);
+            $this->connection = $this->connectionProvider->createConnection(
+                $this->connectionOptions
+            );
+
             $this->rootDirectory = $this->resolveConnectionRoot($this->connection);
             $this->prefixer = new PathPrefixer($this->rootDirectory);
 
@@ -120,7 +123,10 @@ class FtpAdapter implements AdapterInterface
             goto start;
         }
 
-        ftp_chdir($this->connection, $this->rootDirectory);
+        if (! @ftp_chdir($this->connection, (string) $this->rootDirectory)) {
+            $this->connection = false;
+            goto start;
+        }
 
         return $this->connection;
     }
@@ -147,7 +153,10 @@ class FtpAdapter implements AdapterInterface
 
         $response = ftp_raw($this->connection, 'HELP');
 
-        return $this->isPureFtpdServer = stripos(implode(' ', $response), 'Pure-FTPd') !== false;
+        return $this->isPureFtpdServer = stripos(
+            implode(' ', $response),
+            'Pure-FTPd'
+        ) !== false;
     }
 
     /**
@@ -183,8 +192,11 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function put(string $path, mixed $contents, array $config = []): void
-    {
+    public function put(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         try {
             $writeStream = fopen('php://temp', 'w+b');
             fwrite($writeStream, $contents);
@@ -200,8 +212,11 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function writeStream(string $path, mixed $contents, array $config = []): void
-    {
+    public function writeStream(
+        string $path,
+        mixed $contents,
+        array $config = []
+    ): void {
         try {
             $this->ensureParentDirectoryExists(
                 $path,
@@ -217,8 +232,16 @@ class FtpAdapter implements AdapterInterface
 
         $location = $this->prefixer()->prefixPath($path);
 
-        if (! ftp_fput($this->connection(), $location, $contents, $this->connectionOptions->transferMode())) {
-            throw WriteFileException::atLocation($path, 'writing the file failed');
+        if (! ftp_fput(
+            $this->connection(),
+            $location,
+            $contents,
+            $this->connectionOptions->transferMode()
+        )) {
+            throw WriteFileException::atLocation(
+                $path,
+                'writing the file failed'
+            );
         }
 
         $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -267,7 +290,10 @@ class FtpAdapter implements AdapterInterface
         if (! $result) {
             fclose($stream);
 
-            throw ReadFileException::fromLocation($path, error_get_last()['message'] ?? '');
+            throw ReadFileException::fromLocation(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         rewind($stream);
@@ -291,13 +317,21 @@ class FtpAdapter implements AdapterInterface
      * @param resource|\FTP\Connection $connection Active FTP connection.
      * @throws DeleteFileException
      */
-    private function deleteFile(string $path, mixed $connection): void
-    {
+    private function deleteFile(
+        string $path,
+        mixed $connection
+    ): void {
         $location = $this->prefixer()->prefixPath($path);
         $success = @ftp_delete($connection, $location);
 
-        if ($success === false && ftp_size($connection, $location) !== -1) {
-            throw DeleteFileException::atLocation($path, 'the file still exists');
+        if (
+            $success === false &&
+            ftp_size($connection, $location) !== -1
+        ) {
+            throw DeleteFileException::atLocation(
+                $path,
+                'the file still exists'
+            );
         }
     }
 
@@ -306,7 +340,6 @@ class FtpAdapter implements AdapterInterface
      */
     public function deleteDirectory(string $path): void
     {
-        /** @var FinderAttributesInterface[] $contents */
         $contents = $this->finder($path, true);
         $connection = $this->connection();
         $directories = [$path];
@@ -319,15 +352,25 @@ class FtpAdapter implements AdapterInterface
             try {
                 $this->deleteFile($item->path(), $connection);
             } catch (Throwable $exception) {
-                throw DeleteDirectoryException::atLocation($path, 'unable to delete child', $exception);
+                throw DeleteDirectoryException::atLocation(
+                    $path,
+                    'unable to delete child',
+                    $exception
+                );
             }
         }
 
         rsort($directories);
 
         foreach ($directories as $directory) {
-            if (! @ftp_rmdir($connection, $this->prefixer()->prefixPath($directory))) {
-                throw DeleteDirectoryException::atLocation($path, "Could not delete directory $directory");
+            if (! @ftp_rmdir(
+                $connection,
+                $this->prefixer()->prefixPath($directory)
+            )) {
+                throw DeleteDirectoryException::atLocation(
+                    $path,
+                    "Could not delete directory $directory"
+                );
             }
         }
     }
@@ -335,8 +378,10 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function createDirectory(string $path, array $config = []): void
-    {
+    public function createDirectory(
+        string $path,
+        array $config = []
+    ): void {
         $this->ensureDirectoryExists(
             $path,
             $config[Filesystem::OPTION_DIRECTORY_VISIBILITY]
@@ -348,14 +393,33 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function setVisibility(string $path, string $visibility): void
-    {
+    public function setVisibility(
+        string $path,
+        string $visibility
+    ): void {
+        $connection = $this->connection();
         $location = $this->prefixer()->prefixPath($path);
-        $mode = $this->visibilityConverter->forFile($visibility);
+        $isDirectory = @ftp_chdir($connection, $location);
 
-        if (! @ftp_chmod($this->connection(), $mode, $location)) {
-            $message = error_get_last()['message'] ?? '';
-            throw SetVisibilityException::atLocation($path, $message);
+        $mode = $isDirectory
+            ? $this->visibilityConverter->forDirectory($visibility)
+            : $this->visibilityConverter->forFile($visibility);
+
+        $chmodResult = @ftp_chmod($connection, $mode, $location);
+        $chmodError = $chmodResult ? '' : (error_get_last()['message'] ?? '');
+
+        if (
+            $isDirectory &&
+            ! @ftp_chdir($connection, (string) $this->rootDirectory)
+        ) {
+            $this->connection = false;
+        }
+
+        if (! $chmodResult) {
+            throw SetVisibilityException::atLocation(
+                $path,
+                $chmodError
+            );
         }
     }
 
@@ -364,34 +428,34 @@ class FtpAdapter implements AdapterInterface
      *
      * @param string $path Path to the file or directory.
      * @param string $type Metadata type being requested.
-     * @return FileAttributes
+     * @return FinderAttributesInterface
      * @throws RetrieveMetadataException
      */
-    private function fetchMetadata(string $path, string $type): FileAttributes
-    {
+    private function fetchMetadata(
+        string $path,
+        string $type
+    ): FinderAttributesInterface {
         $location = $this->prefixer()->prefixPath($path);
 
-        if ($this->isPureFtpdServer) {
+        if ($this->isPureFtpdServer()) {
             $location = $this->escapePath($location);
         }
 
         $object = @ftp_raw($this->connection(), 'STAT ' . $location);
 
-        if (empty($object) || count($object) < 3 || str_starts_with($object[1], "ftpd:")) {
-            throw RetrieveMetadataException::create($path, $type, error_get_last()['message'] ?? '');
-        }
-
-        $attributes = $this->normalizeObject($object[1], '');
-
-        if (! $attributes instanceof FileAttributes) {
+        if (
+            empty($object) ||
+            count($object) < 3 ||
+            str_starts_with($object[1], "ftpd:")
+        ) {
             throw RetrieveMetadataException::create(
                 $path,
                 $type,
-                'expected file, ' . ($attributes instanceof DirectoryAttributes ? 'directory found' : 'nothing found')
+                error_get_last()['message'] ?? ''
             );
         }
 
-        return $attributes;
+        return $this->normalizeObject($object[1], '');
     }
 
     /**
@@ -404,14 +468,27 @@ class FtpAdapter implements AdapterInterface
                 ? $this->mimeTypeDetector->detectMimeTypeFromPath($path)
                 : $this->mimeTypeDetector->detectMimeType($path, $this->get($path));
         } catch (Throwable $exception) {
-            throw RetrieveMetadataException::mimeType($path, $exception->getMessage(), $exception);
+            throw RetrieveMetadataException::mimeType(
+                $path,
+                $exception->getMessage(),
+                $exception
+            );
         }
 
         if ($mimetype === null) {
-            throw RetrieveMetadataException::mimeType($path, 'Unknown.');
+            throw RetrieveMetadataException::mimeType(
+                $path,
+                'Unknown.'
+            );
         }
 
-        return new FileAttributes($path, null, null, null, $mimetype);
+        return new FileAttributes(
+            $path,
+            null,
+            null,
+            null,
+            $mimetype
+        );
     }
 
     /**
@@ -427,7 +504,12 @@ class FtpAdapter implements AdapterInterface
             throw RetrieveMetadataException::lastModified($path);
         }
 
-        return new FileAttributes($path, null, null, $lastModified);
+        return new FileAttributes(
+            $path,
+            null,
+            null,
+            $lastModified
+        );
     }
 
     /**
@@ -435,7 +517,16 @@ class FtpAdapter implements AdapterInterface
      */
     public function getVisibility(string $path): FileAttributes
     {
-        return $this->fetchMetadata($path, FileAttributes::ATTRIBUTE_VISIBILITY);
+        $attributes = $this->fetchMetadata(
+            $path,
+            FileAttributes::ATTRIBUTE_VISIBILITY
+        );
+
+        return new FileAttributes(
+            $path,
+            null,
+            $attributes->getVisibility()
+        );
     }
 
     /**
@@ -448,7 +539,10 @@ class FtpAdapter implements AdapterInterface
         $fileSize = @ftp_size($connection, $location);
 
         if ($fileSize < 0) {
-            throw RetrieveMetadataException::size($path, error_get_last()['message'] ?? '');
+            throw RetrieveMetadataException::size(
+                $path,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         return new FileAttributes($path, $fileSize);
@@ -457,8 +551,10 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function finder(string $path, bool $deep): Generator
-    {
+    public function finder(
+        string $path,
+        bool $deep
+    ): Generator {
         $path = ltrim($path, '/');
         $path = $path === '' ? $path : trim($path, '/') . '/';
 
@@ -479,8 +575,10 @@ class FtpAdapter implements AdapterInterface
      * @param string $prefix Base path prefix for the listed items.
      * @return Generator
      */
-    private function normalizeListing(array $listing, string $prefix = ''): Generator
-    {
+    private function normalizeListing(
+        array $listing,
+        string $prefix = ''
+    ): Generator {
         $base = $prefix;
 
         foreach ($listing as $item) {
@@ -505,8 +603,10 @@ class FtpAdapter implements AdapterInterface
      * @return FinderAttributesInterface
      * @throws FtpInvalidListResponseReceivedException
      */
-    private function normalizeObject(string $item, string $base): FinderAttributesInterface
-    {
+    private function normalizeObject(
+        string $item,
+        string $base
+    ): FinderAttributesInterface {
         if ($this->systemType === null) {
             $this->systemType = $this->detectSystemType($item);
         }
@@ -532,13 +632,17 @@ class FtpAdapter implements AdapterInterface
     /**
      * Normalize a Windows-style FTP listing item.
      */
-    private function normalizeWindowsObject(string $item, string $base): FinderAttributesInterface
-    {
+    private function normalizeWindowsObject(
+        string $item,
+        string $base
+    ): FinderAttributesInterface {
         $item = preg_replace('#\s+#', ' ', trim($item), 3);
         $parts = explode(' ', $item, 4);
 
         if (count($parts) !== 4) {
-            throw new FtpInvalidListResponseReceivedException("Metadata can't be parsed from item '$item' , not enough parts.");
+            throw new FtpInvalidListResponseReceivedException(
+                "Metadata can't be parsed from item '$item' , not enough parts."
+            );
         }
 
         [$date, $time, $size, $name] = $parts;
@@ -566,16 +670,28 @@ class FtpAdapter implements AdapterInterface
     /**
      * Normalize a Unix-style FTP listing item.
      */
-    private function normalizeUnixObject(string $item, string $base): FinderAttributesInterface
-    {
+    private function normalizeUnixObject(
+        string $item,
+        string $base
+    ): FinderAttributesInterface {
         $item = preg_replace('#\s+#', ' ', trim($item), 7);
         $parts = explode(' ', $item, 9);
 
         if (count($parts) !== 9) {
-            throw new FtpInvalidListResponseReceivedException("Metadata can't be parsed from item '$item' , not enough parts.");
+            throw new FtpInvalidListResponseReceivedException(
+                "Metadata can't be parsed from item '$item' , not enough parts."
+            );
         }
 
-        [$permissions, /* $number */, /* $owner */, /* $group */, $size, $month, $day, $timeOrYear, $name] = $parts;
+        [
+            $permissions, /* $number */, /* $owner */, /* $group */,
+            $size,
+            $month,
+            $day,
+            $timeOrYear,
+            $name
+        ] = $parts;
+
         $isDirectory = $this->listingItemIsDirectory($permissions);
         $permissions = $this->normalizePermissions($permissions);
         $path = $base === '' ? $name : rtrim($base, '/') . '/' . $name;
@@ -615,8 +731,11 @@ class FtpAdapter implements AdapterInterface
     /**
      * Convert Unix listing date/time parts to a Unix timestamp.
      */
-    private function normalizeUnixTimestamp(string $month, string $day, string $timeOrYear): int
-    {
+    private function normalizeUnixTimestamp(
+        string $month,
+        string $day,
+        string $timeOrYear
+    ): int {
         if (is_numeric($timeOrYear)) {
             $year = $timeOrYear;
             $hour = '00';
@@ -626,9 +745,12 @@ class FtpAdapter implements AdapterInterface
             [$hour, $minute] = explode(':', $timeOrYear);
         }
 
-        $dateTime = DateTime::createFromFormat('Y-M-j-G:i:s', "$year-$month-$day-$hour:$minute:00");
+        $dateTime = DateTime::createFromFormat(
+            'Y-M-j-G:i:s',
+            "$year-$month-$day-$hour:$minute:00"
+        );
 
-        return $dateTime->getTimestamp();
+        return $dateTime === false ? 0 : $dateTime->getTimestamp();
     }
 
     /**
@@ -679,8 +801,10 @@ class FtpAdapter implements AdapterInterface
      * @param string $path Directory path to list.
      * @return array<int, string>
      */
-    private function ftpRawlist(string $options, string $path): array
-    {
+    private function ftpRawlist(
+        string $options,
+        string $path
+    ): array {
         $path = rtrim($path, '/') . '/';
         $connection = $this->connection();
 
@@ -703,31 +827,51 @@ class FtpAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
-    public function move(string $from, string $to, array $config = []): void
-    {
+    public function move(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         try {
             $this->ensureParentDirectoryExists(
                 $to,
                 $config[Filesystem::OPTION_DIRECTORY_VISIBILITY] ?? null
             );
         } catch (Throwable $exception) {
-            throw MoveFileException::fromLocationTo($from, $to, $exception);
+            throw MoveFileException::fromLocationTo(
+                $from,
+                $to,
+                $exception
+            );
         }
 
         $sourceLocation = $this->prefixer()->prefixPath($from);
         $destinationLocation = $this->prefixer()->prefixPath($to);
         $connection = $this->connection();
 
-        if (! @ftp_rename($connection, $sourceLocation, $destinationLocation)) {
-            throw MoveFileException::because(error_get_last()['message'] ?? 'reason unknown', $from, $to);
+        if (
+            ! @ftp_rename(
+                $connection,
+                $sourceLocation,
+                $destinationLocation
+            )
+        ) {
+            throw MoveFileException::because(
+                error_get_last()['message'] ?? 'reason unknown',
+                $from,
+                $to
+            );
         }
     }
 
     /**
      * @inheritDoc
      */
-    public function copy(string $from, string $to, array $config = []): void
-    {
+    public function copy(
+        string $from,
+        string $to,
+        array $config = []
+    ): void {
         try {
             $readStream = $this->readStream($from);
             $visibility = $config[Filesystem::OPTION_VISIBILITY] ?? null;
@@ -737,23 +881,35 @@ class FtpAdapter implements AdapterInterface
                 ($config[Filesystem::OPTION_RETAIN_VISIBILITY] ?? true) &&
                 ($config['systemType'] ?? null) !== 'windows'
             ) {
-                $config[Filesystem::OPTION_VISIBILITY] = $this->getVisibility($from)->getVisibility();
+                $config[Filesystem::OPTION_VISIBILITY] = $this->getVisibility($from)
+                    ->getVisibility();
             }
 
-            $this->writeStream($to, $readStream, $config);
+            $this->writeStream(
+                $to,
+                $readStream,
+                $config
+            );
         } catch (Throwable $exception) {
+            throw CopyFileException::fromLocationTo(
+                $from,
+                $to,
+                $exception
+            );
+        } finally {
             if (isset($readStream) && is_resource($readStream)) {
                 @fclose($readStream);
             }
-            throw CopyFileException::fromLocationTo($from, $to, $exception);
         }
     }
 
     /**
      * Ensure the parent directory of a file path exists, creating it if needed.
      */
-    private function ensureParentDirectoryExists(string $path, ?string $visibility): void
-    {
+    private function ensureParentDirectoryExists(
+        string $path,
+        ?string $visibility
+    ): void {
         $dirname = dirname($path);
 
         if ($dirname === '' || $dirname === '.') {
@@ -789,10 +945,16 @@ class FtpAdapter implements AdapterInterface
 
             if ($result === false) {
                 $errorMessage = error_get_last()['message'] ?? 'unable to create the directory';
-                throw CreateDirectoryException::atLocation($dirPath, $errorMessage);
+                throw CreateDirectoryException::atLocation(
+                    $dirPath,
+                    $errorMessage
+                );
             }
 
-            if ($mode !== false && @ftp_chmod($connection, $mode, $location) === false) {
+            if (
+                $mode !== false &&
+                @ftp_chmod($connection, $mode, $location) === false
+            ) {
                 throw CreateDirectoryException::atLocation(
                     $dirPath,
                     'unable to chmod the directory: ' . (error_get_last()['message'] ?? 'reason unknown'),
@@ -814,7 +976,8 @@ class FtpAdapter implements AdapterInterface
      */
     private function hasFtpConnection(): bool
     {
-        return $this->connection instanceof \FTP\Connection || is_resource($this->connection);
+        return $this->connection instanceof \FTP\Connection ||
+            is_resource($this->connection);
     }
 
     /**
@@ -841,14 +1004,19 @@ class FtpAdapter implements AdapterInterface
         error_clear_last();
 
         if ($root !== '' && @ftp_chdir($connection, $root) !== true) {
-            throw FtpResolveConnectionRootException::itDoesNotExist($root, error_get_last()['message'] ?? '');
+            throw FtpResolveConnectionRootException::itDoesNotExist(
+                $root,
+                error_get_last()['message'] ?? ''
+            );
         }
 
         error_clear_last();
         $pwd = @ftp_pwd($connection);
 
         if (! is_string($pwd)) {
-            throw FtpResolveConnectionRootException::couldNotGetCurrentDirectory(error_get_last()['message'] ?? '');
+            throw FtpResolveConnectionRootException::couldNotGetCurrentDirectory(
+                error_get_last()['message'] ?? ''
+            );
         }
 
         return $pwd;

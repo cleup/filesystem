@@ -28,7 +28,11 @@ final class SetVisibilityException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -49,8 +53,11 @@ final class SetVisibilityException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function atLocation(string $filename, string $extraMessage = '', ?Throwable $previous = null): static
-    {
+    public static function atLocation(
+        string $filename,
+        string $extraMessage = '',
+        ?Throwable $previous = null
+    ): static {
         $message = "Unable to set visibility for file {$filename}. $extraMessage";
         $e = new static(rtrim($message), 0, $previous);
         $e->reason = $extraMessage;

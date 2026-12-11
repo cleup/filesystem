@@ -89,7 +89,10 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
                 throw $exception;
             }
 
-            throw SftpConnectToHostException::atHostname($this->host, $exception);
+            throw SftpConnectToHostException::atHostname(
+                $this->host,
+                $exception
+            );
         }
 
         if (! $this->connectivityChecker->isConnected($connection)) {
@@ -127,7 +130,12 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
      */
     private function setupConnection(): SFTP
     {
-        $connection = new SFTP($this->host, $this->port, $this->timeout);
+        $connection = new SFTP(
+            $this->host,
+            $this->port,
+            $this->timeout
+        );
+
         $connection->setPreferredAlgorithms($this->preferredAlgorithms);
 
         if ($this->disableStatCache) {
@@ -153,7 +161,10 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
      */
     private function checkFingerprint(SFTP $connection): void
     {
-        if ($this->hostFingerprint === null || $this->hostFingerprint === '') {
+        if (
+            $this->hostFingerprint === null ||
+            $this->hostFingerprint === ''
+        ) {
             return;
         }
 
@@ -163,25 +174,55 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
             throw SftpEstablishAuthenticityOfHostException::becauseTheAuthenticityCantBeEstablished($this->host);
         }
 
-        $fingerprint = $this->getFingerprintFromPublicKey($publicKey);
-
-        if (strcasecmp($this->hostFingerprint, $fingerprint) !== 0) {
+        if (! $this->fingerprintMatches($publicKey, $this->hostFingerprint)) {
             throw SftpEstablishAuthenticityOfHostException::becauseTheAuthenticityCantBeEstablished($this->host);
         }
     }
 
     /**
-     * Extract fingerprint from a public key string.
+     * Compare the host key against the expected fingerprint.
      *
-     * @param string $publicKey
-     * @return string
+     * Supported formats (case-insensitive for hex forms):
+     * - MD5 hex, with or without colons ("aa:bb:..." / "aabb...", ssh-keygen -E md5)
+     * - SHA-256 hex, with or without colons
+     * - SHA-256 base64 without padding (ssh-keygen -lf output)
+     *
+     * @param string $publicKey Raw "type base64 [comment]" host key string.
+     * @param string $expected Configured fingerprint.
+     * @return bool
      */
-    private function getFingerprintFromPublicKey(string $publicKey): string
+    private function fingerprintMatches(string $publicKey, string $expected): bool
     {
-        $content = explode(' ', $publicKey, 3);
-        $algo = $content[0] === 'ssh-rsa' ? 'md5' : 'sha512';
+        $parts = explode(' ', $publicKey, 3);
+        $raw = base64_decode($parts[1] ?? '', true);
 
-        return implode(':', str_split(hash($algo, base64_decode($content[1])), 2));
+        if ($raw === false || $raw === '') {
+            return false;
+        }
+
+        $md5 = hash('md5', $raw);
+        $sha256 = hash('sha256', $raw);
+        $sha256Base64 = rtrim(
+            base64_encode(hash('sha256', $raw, true)),
+            '='
+        );
+
+        $expected = trim($expected);
+
+        if (in_array(
+            $expected,
+            [
+                $sha256Base64,
+                base64_encode(hash('sha256', $raw, true))
+            ],
+            true
+        )) {
+            return true;
+        }
+
+        $needle = strtolower(str_replace(':', '', $expected));
+
+        return hash_equals($md5, $needle) || hash_equals($sha256, $needle);
     }
 
     /**
@@ -285,7 +326,11 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
 
             return PublicKeyLoader::load($this->privateKey);
         } catch (NoKeyLoadedException $exception) {
-            throw new SftpLoadPrivateKeyException(null, $exception);
+            throw new SftpLoadPrivateKeyException(
+                $exception->getMessage(),
+                $exception->getCode(),
+                $exception
+            );
         }
     }
 
@@ -300,7 +345,9 @@ class SftpConnectionProvider implements SftpConnectionProviderInterface
         $agent = new Agent();
 
         if (! $connection->login($this->username, $agent)) {
-            throw SftpAuthenticateException::withSshAgent($connection->getLastError());
+            throw SftpAuthenticateException::withSshAgent(
+                $connection->getLastError()
+            );
         }
     }
 }

@@ -28,7 +28,11 @@ final class RetrieveMetadataException extends RuntimeException
         int $code = 0,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(
+            $message,
+            $code,
+            $previous
+        );
     }
 
     /**
@@ -39,8 +43,11 @@ final class RetrieveMetadataException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function lastModified(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function lastModified(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         return static::create(
             $path,
             FileAttributes::ATTRIBUTE_LAST_MODIFIED,
@@ -57,8 +64,11 @@ final class RetrieveMetadataException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function getVisibility(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function getVisibility(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         return static::create(
             $path,
             FileAttributes::ATTRIBUTE_VISIBILITY,
@@ -75,8 +85,11 @@ final class RetrieveMetadataException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function size(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function size(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         return static::create(
             $path,
             FileAttributes::ATTRIBUTE_FILE_SIZE,
@@ -93,8 +106,11 @@ final class RetrieveMetadataException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function mimeType(string $path, string $reason = '', ?Throwable $previous = null): static
-    {
+    public static function mimeType(
+        string $path,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
         return static::create(
             $path,
             FileAttributes::ATTRIBUTE_MIME_TYPE,
@@ -112,9 +128,18 @@ final class RetrieveMetadataException extends RuntimeException
      * @param Throwable|null $previous Previous exception.
      * @return static
      */
-    public static function create(string $path, string $type, string $reason = '', ?Throwable $previous = null): static
-    {
-        $e = new static("Unable to retrieve the $type for file at path: $path. {$reason}", 0, $previous);
+    public static function create(
+        string $path,
+        string $type,
+        string $reason = '',
+        ?Throwable $previous = null
+    ): static {
+        $e = new static(
+            "Unable to retrieve the $type for file at path: $path. {$reason}",
+            0,
+            $previous
+        );
+
         $e->reason = $reason;
         $e->path = $path;
         $e->metadataType = $type;
